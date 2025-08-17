@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Zelda NES Recreation</title>
+  <style>
+    canvas { border: 1px solid black; image-rendering: pixelated; }
+    body { display: flex; flex-direction: column; align-items: center; font-family: Arial; }
+    p { margin: 10px; }
+  </style>
+</head>
+<body>
+  <h2>Zelda NES Recreation</h2>
+  <p>Arrow keys to move, Space to attack, Collect hearts, Avoid enemies! Move right to transition screens.</p>
+  <canvas id="gameCanvas" width="256" height="176"></canvas>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // Game constants
+    const TILE_SIZE = 16;
+    const GRID_WIDTH = 16;
+    const GRID_HEIGHT = 11;
+    const SPRITE_SIZE = 16;
+
+    // Multiple maps (inspired by Zelda overworld, simplified)
+    const maps = [
+      // Screen 0: Starting area, open right
+      [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+        [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+        [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0],
+        [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+      ],
+      // Screen 1: Different layout, open right
+      [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+        [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0],
+        [0, 0, 0, 1, 1, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+      ],
+      // Screen 2: More obstacles, open right
+      [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+        [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0],
+        [0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0]
+      ],
+      // Screen 3: Final area with boss, closed right
+      [
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1],
+        [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1],
+        [0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1],
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+      ]
+    ];
+
+    let currentScreen = 0;
+    let map = maps[currentScreen];
+
+    // Game objects
+    const player = {
+      x: 8 * TILE_SIZE,
+      y: 5 * TILE_SIZE,
+      width: SPRITE_SIZE,
+      height: SPRITE_SIZE,
+      speed: 8,
+      health: 3,
+      attack: false,
+      attackDir: 'right',
+      attackTimer: 0
+    };
+    let enemies = [];
+    let projectiles = [];
+    let items = [];
+
+    // Load screen function
+    function loadScreen(screen) {
+      if (screen < 0 || screen > 3) return;
+      currentScreen = screen;
+      map = maps[screen];
+      projectiles = []; // Clear projectiles on transition
+      enemies = [];
+      items = [];
+      if (screen === 0) {
+        enemies.push({
+          x: 3 * TILE_SIZE,
+          y: 3 * TILE_SIZE,
+          width: SPRITE_SIZE,
+          height: SPRITE_SIZE,
+          health: 1,
+          speed: 2,
+          moveTimer: 0,
+          shootTimer: Math.random() * 60
+        });
+        items.push({ x: 10 * TILE_SIZE, y: 6 * TILE_SIZE, width: 8, height: 8, type: 'heart' });
+      } else if (screen === 1) {
+        enemies.push({
+          x: 5 * TILE_SIZE,
+          y: 4 * TILE_SIZE,
+          width: SPRITE_SIZE,
+          height: SPRITE_SIZE,
+          health: 1,
+          speed: 2,
+          moveTimer: 0,
+          shootTimer: Math.random() * 60
+        });
+        items.push({ x: 12 * TILE_SIZE, y: 2 * TILE_SIZE, width: 8, height: 8, type: 'heart' });
+      } else if (screen === 2) {
+        enemies.push({
+          x: 2 * TILE_SIZE,
+          y: 5 * TILE_SIZE,
+          width: SPRITE_SIZE,
+          height: SPRITE_SIZE,
+          health: 1,
+          speed: 2,
+          moveTimer: 0,
+          shootTimer: Math.random() * 60
+        });
+        enemies.push({
+          x: 10 * TILE_SIZE,
+          y: 7 * TILE_SIZE,
+          width: SPRITE_SIZE,
+          height: SPRITE_SIZE,
+          health: 1,
+          speed: 2,
+          moveTimer: 0,
+          shootTimer: Math.random() * 60
+        });
+      } else if (screen === 3) {
+        enemies.push({
+          x: 8 * TILE_SIZE,
+          y: 5 * TILE_SIZE,
+          width: 32,
+          height: 32,
+          health: 5,
+          speed: 1,
+          moveTimer: 0,
+          shootTimer: Math.random() * 60,
+          isBoss: true,
+          name: 'Ganon'
+        });
+      }
+    }
+
+    // Initial load
+    loadScreen(0);
+
+    // Keyboard controls
+    const keys = { ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false, ' ': false };
+    document.addEventListener('keydown', (e) => { if (keys.hasOwnProperty(e.key)) keys[e.key] = true; });
+    document.addEventListener('keyup', (e) => { if (keys.hasOwnProperty(e.key)) keys[e.key] = false; });
+
+    // Drawing functions
+    function drawGrass(x, y) {
+      const grad = ctx.createLinearGradient(x, y, x + TILE_SIZE, y + TILE_SIZE);
+      grad.addColorStop(0, '#228B22');
+      grad.addColorStop(1, '#32CD32');
+      ctx.fillStyle = grad;
+      ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+      ctx.fillStyle = '#006400';
+      ctx.fillRect(x + 4, y + 4, 2, 2);
+      ctx.fillRect(x + 10, y + 8, 2, 2);
+    }
+
+    function drawWall(x, y) {
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+      ctx.strokeStyle = '#4B4B4B';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 2, y + 14);
+      ctx.lineTo(x + 6, y + 10);
+      ctx.moveTo(x + 10, y + 2);
+      ctx.lineTo(x + 14, y + 6);
+      ctx.stroke();
+    }
+
+    function drawLink(x, y, dir) {
+      ctx.fillStyle = '#00FF00';
+      ctx.fillRect(x + 4, y + 6, 8, 8);
+      ctx.fillStyle = '#00AA00';
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + 2);
+      ctx.lineTo(x + 12, y + 2);
+      ctx.lineTo(x + 8, y + 6);
+      ctx.fill();
+      ctx.fillStyle = '#8B4513';
+      ctx.fillRect(x + 6, y + 4, 4, 2);
+      ctx.fillStyle = '#FFD700';
+      ctx.fillRect(x + 6, y + 6, 4, 2);
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 4, y + 2, 8, 12);
+
+      if (player.attack) {
+        ctx.fillStyle = '#C0C0C0';
+        let swordX = x, swordY = y;
+        if (dir === 'right') swordX += SPRITE_SIZE;
+        else if (dir === 'left') swordX -= 8;
+        else if (dir === 'up') swordY -= 8;
+        else if (dir === 'down') swordY += SPRITE_SIZE;
+        ctx.fillRect(swordX + 2, swordY + 2, 6, 6);
+        ctx.strokeRect(swordX + 2, swordY + 2, 6, 6);
+      }
+    }
+
+    function drawOctorok(x, y) {
+      const grad = ctx.createRadialGradient(x + 8, y + 8, 2, x + 8, y + 8, 8);
+      grad.addColorStop(0, '#FF4040');
+      grad.addColorStop(1, '#8B0000');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x + 8, y + 8, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(x + 5, y + 4, 2, 2);
+      ctx.fillRect(x + 9, y + 4, 2, 2);
+      ctx.fillStyle = '#FF4040';
+      ctx.fillRect(x + 4, y + 12, 2, 4);
+      ctx.fillRect(x + 10, y + 12, 2, 4);
+    }
+
+    function drawBoss(x, y, name) {
+      // Larger body (purple for Ganon-like)
+      const grad = ctx.createRadialGradient(x + 16, y + 16, 4, x + 16, y + 16, 16);
+      grad.addColorStop(0, '#800080');
+      grad.addColorStop(1, '#4B0082');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x + 16, y + 16, 16, 0, Math.PI * 2);
+      ctx.fill();
+      // Eyes
+      ctx.fillStyle = '#FF0000';
+      ctx.fillRect(x + 10, y + 10, 4, 4);
+      ctx.fillRect(x + 18, y + 10, 4, 4);
+      // Horns
+      ctx.fillStyle = '#FFD700';
+      ctx.beginPath();
+      ctx.moveTo(x + 8, y + 4);
+      ctx.lineTo(x + 12, y - 4);
+      ctx.lineTo(x + 16, y + 4);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x + 16, y + 4);
+      ctx.lineTo(x + 20, y - 4);
+      ctx.lineTo(x + 24, y + 4);
+      ctx.fill();
+      // Name over head
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '12px Arial';
+      ctx.fillText(name, x + 4, y - 5);
+    }
+
+    function drawHeart(x, y) {
+      ctx.fillStyle = '#FF0000';
+      ctx.beginPath();
+      ctx.moveTo(x + 4, y + 2);
+      ctx.quadraticCurveTo(x, y, x, y + 4);
+      ctx.quadraticCurveTo(x, y + 8, x + 4, y + 8);
+      ctx.quadraticCurveTo(x + 8, y + 8, x + 8, y + 4);
+      ctx.quadraticCurveTo(x + 8, y, x + 4, y + 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(x + 2, y + 2, 2, 2);
+    }
+
+    function drawProjectile(x, y) {
+      ctx.fillStyle = '#FFA500';
+      ctx.beginPath();
+      ctx.arc(x + 4, y + 4, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#FF4500';
+      ctx.stroke();
+    }
+
+    function update() {
+      let newX = player.x;
+      let newY = player.y;
+
+      // Handle movement and transitions
+      if (keys.ArrowRight) {
+        newX += player.speed;
+        player.attackDir = 'right';
+        let gridX = Math.floor((newX + player.width - 1) / TILE_SIZE);
+        let gridY1 = Math.floor(player.y / TILE_SIZE);
+        let gridY2 = Math.floor((player.y + player.height - 1) / TILE_SIZE);
+        if (newX + player.width <= canvas.width) {
+          if (gridX < GRID_WIDTH && map[gridY1][gridX] === 0 && (gridY1 === gridY2 || map[gridY2][gridX] === 0)) {
+            player.x = newX;
+          }
+        } else if (currentScreen < 3) {
+          loadScreen(currentScreen + 1);
+          player.x = 0;
+        }
+      } else if (keys.ArrowLeft) {
+        newX -= player.speed;
+        player.attackDir = 'left';
+        let gridX = Math.floor(newX / TILE_SIZE);
+        let gridY1 = Math.floor(player.y / TILE_SIZE);
+        let gridY2 = Math.floor((player.y + player.height - 1) / TILE_SIZE);
+        if (newX >= 0) {
+          if (gridX >= 0 && map[gridY1][gridX] === 0 && (gridY1 === gridY2 || map[gridY2][gridX] === 0)) {
+            player.x = newX;
+          }
+        } else if (currentScreen > 0) {
+          loadScreen(currentScreen - 1);
+          player.x = canvas.width - player.width;
+        }
+      } else if (keys.ArrowUp) {
+        newY -= player.speed;
+        player.attackDir = 'up';
+        let gridY = Math.floor(newY / TILE_SIZE);
+        let gridX1 = Math.floor(player.x / TILE_SIZE);
+        let gridX2 = Math.floor((player.x + player.width - 1) / TILE_SIZE);
+        if (gridY >= 0 && map[gridY][gridX1] === 0 && (gridX1 === gridX2 || map[gridY][gridX2] === 0)) {
+          player.y = newY;
+        }
+      } else if (keys.ArrowDown) {
+        newY += player.speed;
+        player.attackDir = 'down';
+        let gridY = Math.floor((newY + player.height - 1) / TILE_SIZE);
+        let gridX1 = Math.floor(player.x / TILE_SIZE);
+        let gridX2 = Math.floor((player.x + player.width - 1) / TILE_SIZE);
+        if (gridY < GRID_HEIGHT && map[gridY][gridX1] === 0 && (gridX1 === gridX2 || map[gridY][gridX2] === 0)) {
+          player.y = newY;
+        }
+      }
+
+      // Sword attack
+      if (keys[' '] && !player.attack) {
+        player.attack = true;
+        player.attackTimer = 10;
+      }
+      if (player.attack) {
+        player.attackTimer--;
+        if (player.attackTimer <= 0) player.attack = false;
+      }
+
+      // Enemy update
+      for (let enemy of enemies) {
+        if (enemy.health <= 0) continue;
+
+        // Movement (boss moves slower toward player)
+        let speed = enemy.isBoss ? enemy.speed : enemy.speed;
+        enemy.moveTimer++;
+        if (enemy.moveTimer > (enemy.isBoss ? 90 : 60)) {
+          if (enemy.isBoss) {
+            // Move toward player
+            let dx = player.x - enemy.x;
+            let dy = player.y - enemy.y;
+            let dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist > 0) {
+              let newEX = enemy.x + (dx / dist) * speed;
+              let newEY = enemy.y + (dy / dist) * speed;
+              let eGridX = Math.floor(newEX / TILE_SIZE);
+              let eGridY = Math.floor(newEY / TILE_SIZE);
+              if (eGridX >= 0 && eGridX < GRID_WIDTH && eGridY >= 0 && eGridY < GRID_HEIGHT && map[eGridY][eGridX] === 0) {
+                enemy.x = newEX;
+                enemy.y = newEY;
+              }
+            }
+          } else {
+            // Random for regular
+            let dir = Math.floor(Math.random() * 4);
+            let newEX = enemy.x, newEY = enemy.y;
+            if (dir === 0) newEY -= speed;
+            else if (dir === 1) newEY += speed;
+            else if (dir === 2) newEX -= speed;
+            else if (dir === 3) newEX += speed;
+            let eGridX = Math.floor(newEX / TILE_SIZE);
+            let eGridY = Math.floor(newEY / TILE_SIZE);
+            if (eGridX >= 0 && eGridX < GRID_WIDTH && eGridY >= 0 && eGridY < GRID_HEIGHT && map[eGridY][eGridX] === 0) {
+              enemy.x = newEX;
+              enemy.y = newEY;
+            }
+          }
+          enemy.moveTimer = 0;
+        }
+
+        // Shoot (regular enemies only)
+        if (!enemy.isBoss) {
+          enemy.shootTimer++;
+          if (enemy.shootTimer > 120) {
+            let dx = player.x - enemy.x;
+            let dy = player.y - enemy.y;
+            let dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist > 0) {
+              projectiles.push({
+                x: enemy.x,
+                y: enemy.y,
+                dx: (dx / dist) * 3,
+                dy: (dy / dist) * 3,
+                width: 8,
+                height: 8
+              });
+            }
+            enemy.shootTimer = 0;
+          }
+        }
+
+        // Collision with player
+        if (
+          player.x < enemy.x + enemy.width && player.x + player.width > enemy.x &&
+          player.y < enemy.y + enemy.height && player.y + player.height > enemy.y
+        ) {
+          player.health--;
+          if (!enemy.isBoss) {
+            enemy.x = Math.random() * (canvas.width - enemy.width);
+            enemy.y = Math.random() * (canvas.height - enemy.height);
+          }
+        }
+
+        // Sword hit
+        if (player.attack) {
+          let swordSize = 8;
+          let swordX = player.x, swordY = player.y;
+          if (player.attackDir === 'right') swordX += player.width;
+          else if (player.attackDir === 'left') swordX -= swordSize;
+          else if (player.attackDir === 'up') swordY -= swordSize;
+          else if (player.attackDir === 'down') swordY += player.height;
+          if (
+            swordX < enemy.x + enemy.width && swordX + swordSize > enemy.x &&
+            swordY < enemy.y + enemy.height && swordY + swordSize > enemy.y
+          ) {
+            enemy.health--;
+            if (enemy.health <= 0 && enemy.isBoss) {
+              alert('You defeated Ganon! You Win!');
+            }
+          }
+        }
+      }
+
+      // Projectiles
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        let proj = projectiles[i];
+        proj.x += proj.dx;
+        proj.y += proj.dy;
+        if (proj.x < 0 || proj.x > canvas.width || proj.y < 0 || proj.y > canvas.height) {
+          projectiles.splice(i, 1);
+          continue;
+        }
+        if (
+          player.x < proj.x + proj.width && player.x + player.width > proj.x &&
+          player.y < proj.y + proj.height && player.y + player.height > proj.y
+        ) {
+          player.health--;
+          projectiles.splice(i, 1);
+        }
+      }
+
+      // Items
+      for (let i = items.length - 1; i >= 0; i--) {
+        let item = items[i];
+        if (
+          player.x < item.x + item.width && player.x + player.width > item.x &&
+          player.y < item.y + item.height && player.y + player.height > item.y
+        ) {
+          if (item.type === 'heart') player.health++;
+          items.splice(i, 1);
+        }
+      }
+
+      // Game over
+      if (player.health <= 0) {
+        alert('Game Over! Refresh to restart.');
+        player.health = 0;
+      }
+    }
+
+    function draw() {
+      // Draw map
+      for (let y = 0; y < GRID_HEIGHT; y++) {
+        for (let x = 0; x < GRID_WIDTH; x++) {
+          if (map[y][x] === 0) drawGrass(x * TILE_SIZE, y * TILE_SIZE);
+          else drawWall(x * TILE_SIZE, y * TILE_SIZE);
+        }
+      }
+
+      // Draw player
+      drawLink(player.x, player.y, player.attackDir);
+
+      // Draw enemies
+      for (let enemy of enemies) {
+        if (enemy.health > 0) {
+          if (enemy.isBoss) {
+            drawBoss(enemy.x, enemy.y, enemy.name);
+          } else {
+            drawOctorok(enemy.x, enemy.y);
+          }
+        }
+      }
+
+      // Draw projectiles
+      for (let proj of projectiles) {
+        drawProjectile(proj.x, proj.y);
+      }
+
+      // Draw items
+      for (let item of items) {
+        drawHeart(item.x, item.y);
+      }
+
+      // Draw health and screen info
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '16px Arial';
+      ctx.fillText(`Hearts: ${player.health}`, 10, 20);
+      ctx.fillText(`Screen: ${currentScreen + 1}/4`, 10, 40);
+    }
+
+    function gameLoop() {
+      update();
+      draw();
+      requestAnimationFrame(gameLoop);
+    }
+
+    gameLoop();
+  </script>
+</body>
+</html>
